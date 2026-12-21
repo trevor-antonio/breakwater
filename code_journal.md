@@ -35,3 +35,27 @@ Things I learned:
 - Tools (what the model can call) are not dependencies (what the container needs to run the model). pip installs still go above USER.
 
 Next: add the rest of the hardening flags (read-only root + tmpfs, cap-drop ALL, no-new-privileges, resource limits), then the first isolation test, no egress. Docs (design doc, threat model, ADRs) are still on the list.
+
+## 12/21/2026
+
+Sick-day Pomodoro, day 3 of the cold. I started on R (read-only root filesystem) for the sandbox container.
+
+Drill: I recited "No Rogue Container Unleashes Nasty Little Gremlins" about 70% cold and 30% from notes. Weak spots: what C and L actually block. C is default deny: the process starts with zero Linux capabilities. L covers both resource exhaustion (memory, CPU, PID limits against fork bombs) and the timeout for hung jobs.
+
+Built the run command:
+docker run --rm --read-only --mount type=tmpfs,dst=/tmp,tmpfs-size=64m --network none breakwater-sandbox id
+
+I wrote the structure and flag order myself, and needed help with the last syntax fix (the tmpfs-size key). Not yet run or verified.
+
+Things I learned:
+
+docker run [Docker flags] IMAGE [command]. Anything after the image name goes to the container. Putting --read-only after id would hand it to id as an argument, and the hardening would silently never apply.
+--read-only locks the whole root filesystem. A tmpfs at /tmp is the only scratch space, and it lives in RAM, so it's gone at compute teardown with nothing on disk to wipe.
+Raw model outputs never go to the tmpfs. They go to the mounted outputs volume, because they have to survive until my audit and per-batch deletion approval. tmpfs is gone at teardown; the volume is gone only when I approve.
+Size-cap the tmpfs (64m), or a process can eat host RAM through /tmp. That's an L problem hiding inside R.
+A mount shadows whatever the image had at that path, but only while it's mounted. The files are still in the image layers. Shadowing isn't deletion and isn't a security control, so secrets come in at runtime, never baked into an image.
+I'm preferring --mount over --tmpfs because it's explicit key=value syntax that's easier to review. The two have different option names (tmpfs-size vs size), documented in separate tables.
+Swarm is Docker's built-in cluster orchestrator. Not relevant to Breakwater.
+The --mount value has to be one unbroken string: commas, no spaces, since the shell splits on spaces.
+
+Architecture vs. syntax: the concepts landed (why read-only, why tmpfs vs volume, flag order). The syntax inside --mount needs more reps.
