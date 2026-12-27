@@ -59,3 +59,56 @@ Swarm is Docker's built-in cluster orchestrator. Not relevant to Breakwater.
 The --mount value has to be one unbroken string: commas, no spaces, since the shell splits on spaces.
 
 Architecture vs. syntax: the concepts landed (why read-only, why tmpfs vs volume, flag order). The syntax inside --mount needs more reps.
+
+## 12/26/2026
+
+
+Where I struggled:
+- I insisted we'd already tested N before I realized we hadn't.
+- I said the id output proved R. It only proved U. I was mixing up the root user with the root filesystem, and I thought the tmpfs flag controlled the non-root user. USER in the Dockerfile does that.
+- I didn't get why --read-only gave me no output. Docker applies flags silently. I only see what the command at the end prints.
+- I couldn't come up with the test for R myself. I had to be told that --read-only blocks writes.
+- When swapping id for touch, I asked if I should write uid=999. That's output, not a command.
+- I reported that the touch test ran with no error. It did error, and the error was the pass.
+- I predicted a 403 for the network test. Wrong layer: HTTP codes come from a server, and nothing ever left the container.
+
+Proved R (read-only root filesystem) and N (network none) in a live container.
+
+Correction: my 12/19–12/20 entry said N was verified. It wasn't. That run only printed the user ID, so it proved U. N was configured, not proven.
+
+Evidence:
+- R: touch /test.txt failed with "Read-only file system". That wording matters. "Permission denied" would have meant U blocked the write, not R.
+- N: a Python TCP connection to 1.1.1.1:443 failed with "OSError: [Errno 101] Network is unreachable".
+- N, positive control: same command without --network none printed CONNECTED, so the flag is what blocks egress.
+
+Things I learned:
+- Configured is not proven. Hardening is silent until something violates it.
+- A negative test tries the forbidden thing and checks that it's blocked for the right reason.
+- HTTP status codes come from a server. With no network, the kernel refuses first, so it's an OSError.
+
+Architecture vs. syntax: the testing pattern landed. The test commands were given to me, and I ran them and interpreted the results.
+
+Next: prove C (capabilities dropped), then turn these checks into pytest tests in tests/test_isolation.py that run before every eval batch.
+
+### Course correction: effectiveness evals and Warm Leads
+
+I changed the plan today. I'm adding effectiveness evals alongside the harm evals, starting with Warm Leads, my AI buyer-intake feature for real estate agents.
+
+Why: I want to show clients data on how well a feature works before it ships, not AI hype. My first AI role also probably won't be pure safety evals, so I want both skills. This isn't me leaving safety work. Harm evals stay on the roadmap.
+
+What changed:
+- Driftline does all the scoring and stores every score. One output can be scored on effectiveness, safety and security. In November I had this the other way around: Breakwater would test effectiveness, and Driftline would stay safety only.
+- Breakwater runs harm-eval jobs in an ephemeral sandbox. It never scores anything.
+- Warm Leads stays outside Breakwater for now, because it calls a hosted model API. Network none stays, with no holes punched in the isolation for it.
+
+How I'm splitting the work:
+- I build the eval harness by hand, including the golden set and the scorers. If the same AI writes the feature and its test, they can share blind spots.
+- Claude Code builds Warm Leads, and I debug it.
+
+Target: a client demo with test results beside it by February 28, and pitching from March 1.
+
+Tradeoff: if February gets too tight, harm eval runs slip to April so the pitch date holds.
+
+Open question: do scores get their own Postgres table, or a column per metric on the results table? I need to answer that before January 18.
+
+What was messy about this decision: [in your own words]
