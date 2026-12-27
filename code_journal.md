@@ -111,4 +111,30 @@ Tradeoff: if February gets too tight, harm eval runs slip to April so the pitch 
 
 Open question: do scores get their own Postgres table, or a column per metric on the results table? I need to answer that before January 18.
 
-What was messy about this decision: [in your own words]
+## 12/27/2026
+
+Where I struggled:
+- I didn't know what any of the five Cap lines meant when I first ran the command. I had to look them up and have them explained before the output made sense.
+- I didn't connect the flag to the readout. I was searching for CapInh and CapBnd when the thing I needed was --cap-drop=ALL.
+- I read "cap-drop" as dropping one of my flags. It means adding a flag that drops capabilities.
+- I'm still shaky on inheritable vs. permitted.
+- Continuing (12/21, 12/26): knowing which layer does what. On 12/21, C was a weak spot. On 12/26, I credited R for what U did. Today, the check I'd planned for C (CapEff) would have credited C for what U did.
+
+Proved C (capabilities dropped) in a live container.
+
+Evidence (grep Cap /proc/self/status):
+- Without --cap-drop=ALL: CapBnd ended in a80425fb, Docker's default set.
+- With --cap-drop=ALL: CapBnd was all zeros.
+- CapEff was zero both times, because USER sandbox already makes the process non-root. That's U, not C.
+
+Correction: my 12/17 entry says to check CapEff. On a non-root container that's a false pass. CapBnd is the line that proves C.
+
+Things I learned:
+- Capabilities are root's power split into separate permissions.
+- CapEff is what the process can use right now. CapBnd is the most it could ever get.
+- An empty bounding set means a setuid-root binary has no capabilities to hand an attacker.
+- The flag is the control. /proc/self/status is the readout.
+
+Architecture vs. syntax: control vs. readout is clearer now. The grep command was given to me. I found --cap-drop=ALL and added it myself.
+
+Next: gVisor, then rerun the R, N and C checks under runsc.
