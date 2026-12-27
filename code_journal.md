@@ -138,3 +138,24 @@ Things I learned:
 Architecture vs. syntax: control vs. readout is clearer now. The grep command was given to me. I found --cap-drop=ALL and added it myself.
 
 Next: gVisor, then rerun the R, N and C checks under runsc.
+
+### Later on 12/27: gVisor
+
+Where I struggled:
+- I flipped between rootless and rootful, partly on bad information. I went for rootless because I believed it was the more secure option with gVisor.
+- I thought going rootful meant losing gVisor and U. The daemon, the runtime and the container user are three separate choices.
+- I read runc as "running as root." It's a runtime.
+- Continuing (12/21, 12/26, earlier today): knowing which layer does what.
+
+What happened:
+- My Docker was rootless, but my 12/17 design said rootful. So R, N, U and C were proven on rootless + runc, not on the design.
+- Rootless + runsc failed: "systemd error: Interactive authentication required." It couldn't create the cgroup, and cgroups enforce L.
+- Decision: rootful + gVisor. The workaround drops resource limits, and a gVisor maintainer recommends running it as root.
+
+Evidence:
+- gVisor release-20261226.0, installed from the checksum-verified archive.
+- With --runtime=runsc on the rootful daemon, uname -r returned 4.19.0-gvisor.
+
+Not proven yet: R, N, U and C on rootful + runsc, and the runc control for uname -r.
+
+Next: rerun those checks, then write the ADR.
